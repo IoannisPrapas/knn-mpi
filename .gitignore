@@ -2,3 +2,4 @@ starter/readdata
 *.o
 *.out
 *.mat
+build/
