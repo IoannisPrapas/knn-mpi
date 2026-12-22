@@ -3,3 +3,5 @@ starter/readdata
 *.out
 *.mat
 build/
+
+!/knn-personal.mat
