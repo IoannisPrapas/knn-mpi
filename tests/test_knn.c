@@ -78,6 +78,107 @@ static int test_list_operations(void) {
 }
 
 
+
+/* Compare two complete kNN list representations. */
+static int same_knn_list(
+    const knn_list_t *a,
+    const knn_list_t *b
+) {
+    for (int i = 0; i < KNN_K; i++) {
+        if (a->idx[i] != b->idx[i] ||
+            a->dist2[i] != b->dist2[i]) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+
+/* Populate a list with overlapping candidate indices. */
+static int fill_merge_list(
+    knn_list_t *list,
+    int first,
+    int last,
+    double offset
+) {
+    knn_list_init(list);
+
+    for (int idx = first; idx < last; idx++) {
+        double distance =
+            1.0 + (double)((idx * 17 + 3) % 37) + offset;
+
+        if (knn_list_insert(list, idx, distance) < 0) {
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+
+/* Test commutativity and associativity of kNN list merging. */
+static int test_merge_algebra(void) {
+    knn_list_t A, B, C;
+    knn_list_t AB, BA;
+    knn_list_t left, BC, right;
+
+    /*
+     * The lists overlap in candidate indices.
+     * The same index may have slightly different distances.
+     */
+    if (fill_merge_list(&A, 0, 20, 0.30) != 0 ||
+        fill_merge_list(&B, 7, 27, 0.20) != 0 ||
+        fill_merge_list(&C, 14, 34, 0.10) != 0) {
+        return -1;
+    }
+
+    /* Commutativity: merge(A,B) == merge(B,A). */
+    AB = A;
+    BA = B;
+
+    if (knn_list_merge(&AB, &B) != 0 ||
+        knn_list_merge(&BA, &A) != 0) {
+        return -1;
+    }
+
+    if (!same_knn_list(&AB, &BA)) {
+        fprintf(stderr, "Merge is not commutative.\n");
+        return -1;
+    }
+
+    /* Left side: merge(merge(A,B),C). */
+    left = AB;
+
+    if (knn_list_merge(&left, &C) != 0) {
+        return -1;
+    }
+
+    /* Right side: merge(A,merge(B,C)). */
+    BC = B;
+
+    if (knn_list_merge(&BC, &C) != 0) {
+        return -1;
+    }
+
+    right = A;
+
+    if (knn_list_merge(&right, &BC) != 0) {
+        return -1;
+    }
+
+    if (!same_knn_list(&left, &right)) {
+        fprintf(stderr, "Merge is not associative.\n");
+        return -1;
+    }
+
+    printf("PASS: Merge commutativity\n");
+    printf("PASS: Merge associativity\n");
+
+    return 0;
+}
+
+
 static int test_distance(void) {
     const double a[2] = {0.0, 0.0};
     const double b[2] = {3.0, 4.0};
@@ -172,6 +273,11 @@ static int test_serial(void) {
 int main(void) {
     if (test_list_operations() != 0) {
         fprintf(stderr, "FAIL: list operations\n");
+        return EXIT_FAILURE;
+    }
+
+    if (test_merge_algebra() != 0) {
+        fprintf(stderr, "FAIL: merge algebra\n");
         return EXIT_FAILURE;
     }
 

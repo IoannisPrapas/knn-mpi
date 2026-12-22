@@ -149,7 +149,7 @@ int knn_list_insert(
     int64_t candidate_idx,
     double candidate_dist2
 ) {
-    if (!knn_list_valid(list) ||
+    if (list == NULL ||
         candidate_idx < 0 ||
         !isfinite(candidate_dist2) ||
         candidate_dist2 < 0.0) {
