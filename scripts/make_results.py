@@ -40,9 +40,25 @@ def table(name, header, rows):
         w.writerows(rows)
 
 
-times = read('times.csv')
-memory = read('memory.csv')
-overlap = read('overlap.csv')
+# Keep diagnostic runs out of application averages and scaling curves.
+all_runs = read('times.csv')
+times = {k:r for k,r in all_runs.items() if r['mode']=='standard'}
+benchmark_jobs = {job for job,step in all_runs.keys() - times.keys()}
+memory = {k:r for k,r in read('memory.csv').items() if k[0] not in benchmark_jobs or k in times}
+overlap = {}
+for (job,step),r in all_runs.items():
+    if r['mode']=='standard':
+        continue
+    positive(r['total'])
+    for s,mode,seconds in [(step,r['mode'],r['ring_s']), (r['comm_step'],'comm',r['comm_s'])]:
+        if not s:
+            continue
+        positive(seconds)
+        if (job,s) in overlap:
+            raise ValueError(f'Duplicate ring step {job}.{s}')
+        overlap[job,s] = dict(job=job,step=s,mode=mode,p=r['p'],thread=r['thread'],seconds=seconds)
+if overlap != read('overlap.csv'):
+    raise ValueError('Ring timings disagree with overlap.csv')
 if times.keys() != memory.keys():
     raise ValueError(f'Unmatched memory keys: {times.keys() ^ memory.keys()}')
 
